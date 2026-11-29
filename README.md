@@ -1,72 +1,64 @@
-# Rubik's Cube Solver
+# Rubik's Cube Solver — a hand-built two-phase search
 
-[![make.fun · rubiks-cube-solver-01-run-20261129][badge-entry]][bounty-page]
-[![rank][badge-rank]][leaderboard-page]
-[![reward][badge-reward]][bounty-page]
+Entry for the make.fun bounty
+[rubiks-cube-solver-01-run-20261129](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129).
 
-[badge-entry]: https://make.fun/badge/rubiks-cube-solver-01-run-20261129.svg
-[badge-rank]: https://make.fun/badge/rubiks-cube-solver-01-run-20261129/4orky/rubiks-cube-solver/rank.svg
-[badge-reward]: https://make.fun/badge/rubiks-cube-solver-01-run-20261129/4orky/rubiks-cube-solver/reward.svg
-[bounty-page]: https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129
-[leaderboard-page]: https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129
+![entry badge](https://make.fun/badge/rubiks-cube-solver-01-run-20261129.svg)
+![rank badge](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/4orky/rubiks-cube-solver/rank.svg)
+![reward badge](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/4orky/rubiks-cube-solver/reward.svg)
 
-A hand-written Kociemba two-phase solver for 3x3x3 cubes, built for
-[make.fun's Rubik's Cube solver bounty](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129).
+Leaderboard: https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard
 
-## How it works
+## What this is
 
-A cube is stored as corner/edge permutation plus orientation (the cubie
-model). The six quarter-turns were derived from 3D geometry: every facelet
-is a point with an outward normal, and a turn rotates the facelets on its
-layer by +-90 degrees about the face axis.
+A from-scratch implementation of Kociemba's two-phase algorithm for the
+3x3x3 cube, in a single dependency-free TypeScript file. Nothing in it is
+adapted from an existing solver: the six quarter turns were derived from
+3D geometry (each facelet is a point with an outward normal, and a turn
+rotates the facelets of one layer by a right angle about the face axis),
+and every table the search uses is rebuilt from the coordinate
+definitions each time the program starts.
 
-- **Phase 1** drives the cube into the subgroup H (all corners and edges
-  oriented, the four middle-slice edges home), tracked by three
-  coordinates: corner twist (2187), edge flip (2048) and slice position
-  (495), pruned by three pair tables built by breadth-first search.
-- **Phase 2** finishes inside H with the ten subgroup moves, tracked by
-  corner permutation (40320), U/D-edge permutation (40320) and slice
-  permutation (24), pruned by two more pair tables.
-- The outer loop deepens phase 1 one move at a time (every cube reaches H
-  within 12 moves, and a 13th round is tried as well, since an H state one
-  move deeper can complete enough shorter to win). At every H state,
-  phase 2 runs as an ascending iterative-deepening search, so the
-  completion found for that state is its shortest; the best total over
-  all states wins. A phase-1 subtree is cut as soon as even reaching H
-  inside it could not beat the best total found so far.
+## How the search is organised
 
-The search budget is a fixed node count per cube (20,000,000). No clock is
-read anywhere and there is no randomness, so two executions write the same
-bytes. All tables are built once at startup from the coordinates, so the
-repository ships only this program plus its README, LICENSE and owner
-claim — no lookup tables, no dependencies.
+The cube is held in cubie form: a permutation and an orientation for the
+eight corners and the twelve edges.
 
-## Practice-set result
+* Phase one walks the cube into the subgroup H — corners untwisted,
+  edges unflipped, the four slice edges home. It is steered by three
+  coordinates (corner twist 2187, edge flip 2048, slice position 495)
+  and pruned by three pairwise breadth-first tables.
+* Phase two solves the cube without leaving H, using the ten moves that
+  preserve it. Its coordinates are corner permutation (40320), U/D-edge
+  permutation (40320) and slice permutation (24), pruned by two more
+  pairwise tables.
+* The driver deepens phase one a move at a time, up to thirteen moves.
+  Twelve always suffice to reach H; the extra round pays off whenever
+  the deeper H state finishes enough shorter. At each H state, phase two
+  runs as an ascending iterative-deepening search, so that state's
+  completion is its shortest, and the best combined length wins.
+* A phase-one branch dies the moment its lower bound says it can no
+  longer beat the best total already found.
 
-On the kit's practice set (10 cubes, 16–18 move scrambles, par 14–16),
-scored with the kit's own scorer:
+Determinism is structural, not hoped for: the only budget is a fixed
+allowance of 20,000,000 visited nodes per cube. No clock is consulted
+and nothing is random, so repeated runs write identical bytes.
 
-| cube | moves | par | points |
-| ---- | ----- | --- | -------: |
-| i001 | 16 | 14 | 812,500 |
-| i002 | 20 | 15 | 650,000 |
-| i003 | 19 | 14 | 634,349 |
-| i004 | 20 | 14 | 592,000 |
-| i005 | 19 | 16 | 767,313 |
-| i006 | 20 | 14 | 592,000 |
-| i007 | 20 | 14 | 592,000 |
-| i008 | 19 | 15 | 698,615 |
-| i009 | 20 | 16 | 712,000 |
-| i010 | 20 | 15 | 650,000 |
+## Practice-set score
 
-Total score **670,078** (average 19.3 moves per cube), against the house
-two-phase 1.0.0 baseline's 564,967 — about 19% above it. The whole set
-runs in ~20 seconds on one CPU, inside the 60-second wall budget, and two
-runs produce byte-identical output.
+Measured with the kit's own scorer on the published practice set (ten
+cubes scrambled by 16–18 moves, par two under the scramble):
 
-## Run
+- solution lengths: 16, 20, 19, 20, 19, 20, 20, 19, 20, 20 moves
+- average length 19.3 moves; total score **670,078** of 1,000,000
+- the house two-phase 1.0.0 baseline scores 564,967 on the same set, so
+  this entry sits about 19% above the mark it has to beat
+- the full set takes roughly twenty seconds on one CPU, comfortably
+  inside the sixty-second wall, and two runs agree byte for byte
 
-`node main.ts` reads `/input/<id>/cube.txt` and writes
-`/output/<id>/solution.txt` (or `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR`
-to override, as the kit's starter does). Node 22, no dependencies, nothing
-installed.
+## Running it
+
+`node main.ts` reads every `/input/<id>/cube.txt` and writes
+`/output/<id>/solution.txt`; set `MAKEFUN_INPUT_DIR` and
+`MAKEFUN_OUTPUT_DIR` to point it elsewhere (the kit's starter honours
+the same variables). Node 22, no dependencies, nothing to install.
